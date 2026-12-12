@@ -240,6 +240,14 @@ button.chip:focus-visible,.seal:focus-visible{outline:3px solid var(--red);outli
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
+<style id="iris-responsive-overrides">
+@media (max-width:640px) {
+  #grid-container { justify-content:flex-start; overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin; padding:8px 4px 12px; }
+  #grid-container .cell { min-width:24px; min-height:24px; }
+  #grid-container::-webkit-scrollbar { height:8px; }
+  #grid-container::-webkit-scrollbar-thumb { background:#806b42; border-radius:8px; }
+}
+</style>
 </head>
 <body>
 
@@ -1411,7 +1419,12 @@ function renderClues(){
   puzzle.words.forEach(w=>{
     const d=document.createElement('div'); d.className='clue-item'; d.id='clue-'+w.id;
     d.innerHTML=`<b>${w.number}.</b><span>${w.clue}</span><span class="len">(${w.word.length})</span>`;
-    d.addEventListener('click',()=>{ initAudio(); selectCell(w.row,w.col,w.dir); });
+    d.addEventListener('click',()=>{
+      initAudio();
+      const target = w.cells.find(cell => !cell.val) || w.cells[0];
+      selectCell(target.r,target.c,w.dir);
+      revealSelectedCell();
+    });
     lists[w.dir].appendChild(d); w.dir==='across'?na++:nd++;
   });
   $('cnt-across').textContent=na+' pistas'; $('cnt-down').textContent=nd+' pistas';
@@ -1433,6 +1446,17 @@ function selectCell(r,c,dir,quiet){
   if(!quiet) playSound('tick');
 }
 
+function revealSelectedCell() {
+  const cell = cells[sel.r]?.[sel.c]?.el;
+  if (!cell) return;
+  const scroller = cell.closest('#grid-container');
+  if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+  const bounds = scroller.getBoundingClientRect();
+  const selected = cell.getBoundingClientRect();
+  if (selected.left < bounds.left || selected.right > bounds.right) {
+    scroller.scrollLeft += selected.left + selected.width / 2 - bounds.left - bounds.width / 2;
+  }
+}
 function paintSelection(){
   document.querySelectorAll('.cell.hl,.cell.sel,.cell.xw').forEach(e=>e.classList.remove('hl','sel','xw'));
   if(!activeWord) return;
@@ -1466,7 +1490,9 @@ function goClue(delta, onlyOpen=true){
     i=(i+delta+list.length)%list.length;
     if(onlyOpen && solved.has(list[i].id)) continue;
     const w=list[i], target=w.cells.find(c=>!c.val)||w.cells[0];
-    selectCell(target.r,target.c,w.dir); return;
+    selectCell(target.r,target.c,w.dir);
+    revealSelectedCell();
+    return;
   }
 }
 
